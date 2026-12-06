@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An official-source-led monitor of Namibia's economic indicators, with traceable periods, units and provenance.">
+  <title>Namibia Economic Monitor</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to dashboard</a>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">N</span>
+      <div><strong>Namibia Economic Monitor</strong><span>Independent indicator desk · Windhoek</span></div>
+    </div>
+    <div class="top-meta">
+      <span class="clock-label">NAD · CAT (UTC+02:00)</span>
+      <span class="connection" id="serverStatus" aria-live="polite"><i class="status-dot" aria-hidden="true"></i>Connecting to local data service</span>
+    </div>
+  </header>
+
+  <main id="main" class="layout">
+    <section class="masthead" aria-labelledby="pageTitle">
+      <div>
+        <p class="eyebrow">Macro pulse / Namibia</p>
+        <h1 id="pageTitle">Economy, in context.</h1>
+        <p class="lede">A transparent view of published indicators. Each reading carries its source, period, units and retrieval status.</p>
+      </div>
+      <div class="masthead-side">
+        <span class="refresh-label">Last checked</span>
+        <strong id="lastChecked">—</strong>
+        <button id="retry" class="button button-secondary" type="button">Refresh sources</button>
+      </div>
+    </section>
+
+    <div id="dataStatus" class="notice notice-loading" role="status" aria-live="polite">Loading official source data…</div>
+    <div id="dataErrors" class="notice notice-error" role="alert" hidden></div>
+
+    <section class="kpis" id="headlineCards" aria-label="Headline indicators">
+      <div class="metric skeleton" aria-hidden="true"></div><div class="metric skeleton" aria-hidden="true"></div>
+      <div class="metric skeleton" aria-hidden="true"></div><div class="metric skeleton" aria-hidden="true"></div>
+    </section>
+
+    <section class="workspace-grid" aria-label="Indicator explorer">
+      <article class="panel chart-panel">
+        <div class="panel-heading chart-heading">
+          <div><p class="eyebrow">Explore</p><h2>Indicator trendline</h2><p id="chartSubtitle" class="subhead">A single, source-traceable series at a time</p></div>
+          <button id="openMethodology" class="button button-secondary" type="button">Methodology & provenance</button>
+        </div>
+        <div class="chart-controls">
+          <div class="field field-wide">
+            <label for="chartIndicator">Indicator</label>
+            <select id="chartIndicator" class="control"><option value="gdp-growth">GDP growth</option></select>
+          </div>
+          <div id="dimensionField" class="field field-wide" hidden>
+            <label id="dimensionLabel" for="dimensionFilter">Geography or breakdown</label>
+            <select id="dimensionFilter" class="control"></select>
+          </div>
+          <div class="field">
+            <label for="range">Series window</label>
+            <select id="range" class="control"><option value="all">All available</option><option value="5">Last 5 observations</option></select>
+          </div>
+          <div class="field year-field">
+            <label for="fromYear">From year</label>
+            <input id="fromYear" class="control" inputmode="numeric" type="number" min="1900" max="2200" placeholder="YYYY">
+          </div>
+          <div class="field year-field">
+            <label for="toYear">To year</label>
+            <input id="toYear" class="control" inputmode="numeric" type="number" min="1900" max="2200" placeholder="YYYY">
+          </div>
+        </div>
+        <p id="rangeError" class="field-error" role="alert" hidden></p>
+        <div class="chart-wrap">
+          <svg id="chart" class="chart" role="img" aria-labelledby="chartTitle chartDescription" viewBox="0 0 900 330" preserveAspectRatio="none">
+            <title id="chartTitle">Indicator time series</title>
+            <desc id="chartDescription">A time series chart will appear after source data loads.</desc>
+          </svg>
+        </div>
+        <div class="chart-foot">
+          <p id="chartSummary" role="status" aria-live="polite">Waiting for validated observations.</p>
+          <span id="chartSourceState" class="badge badge-muted">Not loaded</span>
+        </div>
+      </article>
+
+      <aside class="panel detail-panel" aria-labelledby="detailTitle">
+        <div class="panel-heading"><div><p class="eyebrow">Provenance</p><h2 id="detailTitle">Selected series</h2></div></div>
+        <dl class="metadata-list">
+          <div><dt>Latest observation</dt><dd id="detailLatest">—</dd></div>
+          <div><dt>Source</dt><dd id="detailSource">—</dd></div>
+          <div><dt>Retrieved</dt><dd id="detailRetrieved">—</dd></div>
+          <div><dt>Source / revision status</dt><dd id="detailRevision">—</dd></div>
+          <div><dt>Publisher release</dt><dd id="detailRelease">—</dd></div>
+        </dl>
+        <div id="detailCaveat" class="caveat">No synthetic values are substituted when a source is unavailable.</div>
+        <div id="detailLinks" class="source-links"></div>
+      </aside>
+    </section>
+
+    <section class="panel catalog-panel" aria-labelledby="catalogTitle">
+      <div class="panel-heading catalog-heading">
+        <div><p class="eyebrow">Coverage</p><h2 id="catalogTitle">Indicator catalog</h2><p class="subhead">Official-source data currently connected to this monitor</p></div>
+        <div class="catalog-tools">
+          <div class="field search-field"><label for="catalogSearch">Search catalog</label><input id="catalogSearch" class="control" type="search" placeholder="Try “CPI”, “trade”, “repo”…"></div>
+          <div class="field"><label for="categoryFilter">Category</label><select id="categoryFilter" class="control"><option value="all">All categories</option><option value="gdp">GDP</option><option value="prices">Prices</option><option value="labour">Labour</option><option value="trade">Trade</option><option value="monetary">Monetary</option></select></div>
+          <div class="field"><label for="sourceFilter">Publisher</label><select id="sourceFilter" class="control"><option value="all">All publishers</option><option value="World Bank">World Bank</option><option value="NSA">NSA</option><option value="NSA SDGs Portal">NSA SDGs Portal</option><option value="Bank of Namibia">Bank of Namibia</option></select></div>
+        </div>
+      </div>
+      <div class="table-scroll" tabindex="0" aria-label="Scrollable indicator catalog">
+        <table class="catalog-table">
+          <caption class="sr-only">Indicators with latest observations, coverage and source status</caption>
+          <thead><tr><th scope="col">Indicator / series</th><th scope="col">Latest value</th><th scope="col">Period</th><th scope="col">Publisher / status</th><th scope="col">Chart</th></tr></thead>
+          <tbody id="indicatorRows"><tr><td colspan="5" class="empty-cell">Connecting to the local API…</td></tr></tbody>
+        </table>
+      </div>
+      <div class="catalog-foot"><span id="catalogCount">0 series</span><span>Retrieval time is when this app fetched the source, not the publisher's revision time.</span></div>
+    </section>
+
+    <section class="panel release-panel" aria-labelledby="releaseTitle">
+      <div class="panel-heading"><div><p class="eyebrow">Release watch</p><h2 id="releaseTitle">Expected & published releases</h2><p id="releaseMeta" class="subhead">Release dates are shown only when supplied by an official source.</p></div><span id="calendarBadge" class="badge badge-muted">Loading calendar</span></div>
+      <div class="release-columns">
+        <section aria-labelledby="scheduledTitle"><h3 id="scheduledTitle">Scheduled by NSA</h3><ul id="scheduledList" class="event-list"><li class="empty-cell">Loading NSA release calendar…</li></ul></section>
+        <section aria-labelledby="publishedTitle"><h3 id="publishedTitle">Latest actual publication dates</h3><ul id="publishedList" class="event-list"><li class="empty-cell">Waiting for source metadata…</li></ul></section>
+      </div>
+    </section>
+
+    <section class="bottom-strip" aria-label="Coverage scope and method">
+      <div><strong>Coverage is deliberately explicit.</strong><span>Comparisons are available where the published source provides compatible dimensions. This is not a comprehensive national-accounts portal.</span></div>
+      <div class="export-tools">
+        <label for="exportScope">CSV scope</label>
+        <select id="exportScope" class="control"><option value="current">Current chart & filters</option><option value="all">All observations</option></select>
+        <button id="csv" class="button button-primary" type="button">Download CSV</button>
+        <span id="exportStatus" class="sr-only" role="status" aria-live="polite"></span>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer"><span>Primary publishers: <a href="https://nsa.org.na/" target="_blank" rel="noreferrer">Namibia Statistics Agency</a> · <a href="https://www.bon.com.na/economic-information/statistical-information.aspx" target="_blank" rel="noreferrer">Bank of Namibia</a> · <a href="https://data.worldbank.org/" target="_blank" rel="noreferrer">World Bank</a></span><span>Values stay attached to their period, unit, source and status.</span></footer>
+
+  <dialog id="methodologyDialog" class="methodology-dialog" aria-labelledby="dialogTitle">
+    <div class="dialog-head"><div><p class="eyebrow">Indicator notes</p><h2 id="dialogTitle">Methodology & provenance</h2></div><button id="closeDialog" class="close-button" type="button" aria-label="Close methodology dialog">×</button></div>
+    <div class="dialog-body">
+      <section><h3>Definition</h3><p id="methodDefinition">Select a series to view its definition.</p></section>
+      <section><h3>Source and observation</h3><p id="methodObservation">—</p><div id="methodSourceLinks" class="source-links"></div></section>
+      <section><h3>Method and comparability</h3><p id="methodComparability">—</p></section>
+      <section><h3>Revisions</h3><p id="methodRevisions">—</p></section>
+      <section><h3>Dimensions in the published data</h3><p id="methodDimensions">—</p></section>
+    </div>
+  </dialog>
+</body>
+</html>
