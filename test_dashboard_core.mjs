@@ -1,10 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  selectHeadlineObservation,
+  assessComparisonOverlay,
+  buildCsv,
+  buildSelectionsCsv,
   filterObservations,
   groupObservations,
-  buildCsv,
+  periodTimestamp,
+  selectHeadlineObservation,
+  unitFamily,
 } from './dashboard-core.mjs';
 
 const observations = [
@@ -113,5 +117,67 @@ test('CSV keeps publisher status, cache state, release date, and source errors d
     assert.ok(csv.includes(value), `CSV should include ${value}`);
   }
   assert.match(csv, /,-4670\.5,/);
+});
+
+test('periodTimestamp orders monthly, quarterly, and annual periods chronologically in calendar time', () => {
+  assert.ok(periodTimestamp('2025-01') < periodTimestamp('2025-Q1'));
+  assert.ok(periodTimestamp('2025-Q1') < periodTimestamp('2025'));
+  assert.ok(periodTimestamp('2025') < periodTimestamp('2025-12'));
+  assert.ok(periodTimestamp('2025-12') < periodTimestamp('2026-01'));
+  assert.equal(periodTimestamp('2025-13'), null);
+  assert.equal(periodTimestamp('bad'), null);
+});
+
+test('assessComparisonOverlay allows shared units, dual-axis for two mixed units, and rejects three mixed units', () => {
+  assert.equal(unitFamily('% per annum'), 'percent_rate');
+  assert.equal(unitFamily('% of GDP'), 'percent_gdp');
+  assert.equal(
+    assessComparisonOverlay([
+      { unit: '%' },
+      { unit: '% per annum' },
+      { unit: '%' },
+    ]).mode,
+    'shared',
+  );
+  assert.equal(
+    assessComparisonOverlay([
+      { unit: '%' },
+      { unit: 'N$ million' },
+    ]).mode,
+    'dual',
+  );
+  assert.equal(
+    assessComparisonOverlay([
+      { unit: '%' },
+      { unit: 'N$ million' },
+      { unit: '% of GDP' },
+    ]).supported,
+    false,
+  );
+});
+
+test('buildSelectionsCsv exports multiple compared series with each series dimensions and filters', () => {
+  const sectorIndicator = {
+    id: 'gdp-sector-share', name: 'GDP by industry', source: 'NSA', source_url: 'https://nsa.example/gdp', unit: '% of GDP',
+    observations: [
+      { period: '2025-Q4', value: 6.1, unit: '% of GDP', sector: 'Mining and quarrying' },
+      { period: '2026-Q1', value: 6.4, unit: '% of GDP', sector: 'Mining and quarrying' },
+      { period: '2026-Q1', value: 11.9, unit: '% of GDP', sector: 'Wholesale and retail trade' },
+    ],
+  };
+  const cpiIndicator = {
+    id: 'ncpi-annual-inflation', name: 'Annual CPI', source: 'NSA', source_url: 'https://nsa.example/cpi', unit: '%',
+    observations: [
+      { period: '2025-12', value: 4.8, unit: '%' },
+      { period: '2026-01', value: 5.1, unit: '%' },
+    ],
+  };
+  const csv = buildSelectionsCsv([
+    { indicator: sectorIndicator, dimensions: { sector: 'Mining and quarrying' } },
+    { indicator: cpiIndicator, dimensions: {} },
+  ], { fromYear: 2026, toYear: 2026 });
+  assert.match(csv, /Mining and quarrying/);
+  assert.match(csv, /2026-01/);
+  assert.doesNotMatch(csv, /Wholesale and retail trade|2025-Q4|2025-12/);
 });
 

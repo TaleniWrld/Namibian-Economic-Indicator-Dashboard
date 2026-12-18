@@ -40,7 +40,7 @@ Requirements: Python 3.9+ (the setup script uses `/Library/Developer/CommandLine
 ## Dashboard features
 
 - **Headline KPIs** for GDP growth, annual inflation, unemployment, trade balance with live/stale/unavailable status.
-- **Trendline chart** with dimension selector (zone, sector, expenditure component, geography/population group), 5-obs / all / year-range views, SVG with tooltips and legend.
+- **Trendline chart & multi-series comparison** with dimension selector (zone, sector, expenditure component, geography/population group), 5-obs / all / year-range views, true calendar time axis, aligned small-multiples panels with synced date cursor, single/dual-axis overlay mode (up to 4 series), and SVG tooltips/legend.
 - **Provenance panel** per series: latest observation, source, retrieval time, observation status, publisher release date, revision note, direct source/download/release links.
 - **Indicator catalog** searchable by text, category (GDP / Prices / Labour / Trade / Monetary), publisher; shows latest value, period, source state, retrieval time, dimension badge, and one-click chart jump.
 - **Release watch**: NSA scheduled releases from ICS feed + actual publication dates attached to loaded indicators.
@@ -77,7 +77,7 @@ All endpoints return JSON. Errors are HTTP 503 with a JSON body; no tracebacks o
 node --test test_dashboard_core.mjs
 ```
 
-48 Python tests + 9 Node tests cover:
+48 Python tests + 12 Node tests cover:
 - World Bank / NSA / BoN normalization and error handling
 - Workbook validation (header-discovered columns, named workbook selection, duplicate/invalid observation rejection)
 - Indicator schema validation (period formats, ISO timestamps, dimension-aware duplicate keys, required provenance)

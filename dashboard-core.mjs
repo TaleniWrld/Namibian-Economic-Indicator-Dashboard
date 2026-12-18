@@ -28,6 +28,57 @@ function periodYear(period) {
   return match ? Number(match[1]) : null;
 }
 
+export function periodTimestamp(period) {
+  const text = String(period ?? '');
+  let match = /^(\d{4})-(\d{2})$/.exec(text);
+  if (match) {
+    const month = Number(match[2]);
+    if (month < 1 || month > 12) return null;
+    return Date.UTC(Number(match[1]), month - 1, 15);
+  }
+  match = /^(\d{4})-Q([1-4])$/.exec(text);
+  if (match) return Date.UTC(Number(match[1]), (Number(match[2]) - 1) * 3 + 1, 15);
+  match = /^(\d{4})$/.exec(text);
+  return match ? Date.UTC(Number(match[1]), 6, 1) : null;
+}
+
+export function unitFamily(unit) {
+  const text = String(unit ?? '').trim().toLowerCase();
+  if (text === '%' || text === '% per annum' || text === '% p.a.') return 'percent_rate';
+  if (text === '% of gdp') return 'percent_gdp';
+  if (text === 'n$ million' || text === 'nad million') return 'nad_million';
+  return text || 'unknown';
+}
+
+export function assessComparisonOverlay(seriesList = []) {
+  const items = Array.isArray(seriesList) ? seriesList.filter(Boolean) : [];
+  if (items.length <= 1) return { supported: true, mode: 'single', reason: '' };
+  const families = [];
+  for (const item of items) {
+    const family = unitFamily(item.unit);
+    if (!families.some(entry => entry.family === family)) {
+      families.push({ family, unit: item.unit ?? '' });
+    }
+  }
+  if (families.length === 1) {
+    return { supported: true, mode: 'shared', unitLabel: families[0].unit, reason: '' };
+  }
+  if (items.length === 2 && families.length === 2) {
+    return {
+      supported: true,
+      mode: 'dual',
+      leftUnit: items[0].unit ?? '',
+      rightUnit: items[1].unit ?? '',
+      reason: 'Dual-axis overlay: left axis uses the first series scale, right axis uses the second.',
+    };
+  }
+  return {
+    supported: false,
+    mode: 'incompatible',
+    reason: 'Overlay supports matching units, or up to 2 series on dual axes. Use Aligned panels for 3+ mixed-unit series.',
+  };
+}
+
 function hasDimension(row, fields = DIMENSION_FIELDS) {
   return fields.some(field => row[field] !== null && row[field] !== undefined && row[field] !== '');
 }
@@ -93,6 +144,40 @@ function safeCsvCell(value) {
   return `"${safe.replaceAll('"', '""')}"`;
 }
 
+function csvRow(indicator, observation) {
+  const values = {
+    indicator_id: indicator.id,
+    indicator: indicator.name,
+    category: categoryFor(indicator.id),
+    value: observation.value,
+    unit: observation.unit ?? indicator.unit,
+    observation_period: observation.period,
+    frequency: indicator.frequency,
+    source: indicator.source,
+    source_status: observation.source_status ?? indicator.status ?? 'unknown',
+    source_state: indicator.source_state ?? 'unknown',
+    source_error: indicator.source_error,
+    source_url: indicator.source_url,
+    download_url: indicator.download_url,
+    release_url: indicator.release_url,
+    release_date: indicator.release_date,
+    reference_period: indicator.reference_period,
+    retrieved_at: indicator.retrieved_at,
+    description: indicator.description,
+    methodology: indicator.methodology,
+    comparability_note: indicator.comparability_note,
+    revision_note: observation.revision ?? indicator.revision_note,
+    ...Object.fromEntries(DIMENSION_FIELDS.map(field => [field, observation[field]])),
+    observation_note: observation.source_note,
+    approved_on: observation.approved_on,
+  };
+  return CSV_COLUMNS.map(column => values[column]);
+}
+
+function serializeCsvRows(rows) {
+  return rows.map(row => row.map(safeCsvCell).join(',')).join('\r\n') + '\r\n';
+}
+
 export function buildCsv(indicators = [], filters = {}) {
   const applyFilters = filters.scope !== 'all';
   const query = String(filters.search ?? '').trim().toLowerCase();
@@ -114,36 +199,28 @@ export function buildCsv(indicators = [], filters = {}) {
       dimensions: selectedDimensions,
     });
     for (const observation of observations) {
-      const values = {
-        indicator_id: indicator.id,
-        indicator: indicator.name,
-        category: categoryFor(indicator.id),
-        value: observation.value,
-        unit: observation.unit ?? indicator.unit,
-        observation_period: observation.period,
-        frequency: indicator.frequency,
-        source: indicator.source,
-        source_status: observation.source_status ?? indicator.status ?? 'unknown',
-        source_state: indicator.source_state ?? 'unknown',
-        source_error: indicator.source_error,
-        source_url: indicator.source_url,
-        download_url: indicator.download_url,
-        release_url: indicator.release_url,
-        release_date: indicator.release_date,
-        reference_period: indicator.reference_period,
-        retrieved_at: indicator.retrieved_at,
-        description: indicator.description,
-        methodology: indicator.methodology,
-        comparability_note: indicator.comparability_note,
-        revision_note: observation.revision ?? indicator.revision_note,
-        ...Object.fromEntries(DIMENSION_FIELDS.map(field => [field, observation[field]])),
-        observation_note: observation.source_note,
-        approved_on: observation.approved_on,
-      };
-      rows.push(CSV_COLUMNS.map(column => values[column]));
+      rows.push(csvRow(indicator, observation));
     }
   }
-  return rows.map(row => row.map(safeCsvCell).join(',')).join('\r\n') + '\r\n';
+  return serializeCsvRows(rows);
+}
+
+export function buildSelectionsCsv(selections = [], filters = {}) {
+  const rows = [CSV_COLUMNS];
+  for (const selection of selections) {
+    const indicator = selection?.indicator;
+    if (!indicator) continue;
+    const observations = filterObservations(indicator.observations ?? [], {
+      fromYear: filters.fromYear ?? '',
+      toYear: filters.toYear ?? '',
+      lastN: Number(filters.lastN ?? 0),
+      dimensions: selection.dimensions ?? {},
+    });
+    for (const observation of observations) {
+      rows.push(csvRow(indicator, observation));
+    }
+  }
+  return serializeCsvRows(rows);
 }
 
 export function normalizeDashboardPayload(payload) {

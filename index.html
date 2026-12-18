@@ -47,7 +47,10 @@
       <article class="panel chart-panel">
         <div class="panel-heading chart-heading">
           <div><p class="eyebrow">Explore</p><h2>Indicator trendline</h2><p id="chartSubtitle" class="subhead">A single, source-traceable series at a time</p></div>
-          <button id="openMethodology" class="button button-secondary" type="button">Methodology & provenance</button>
+          <div class="chart-actions">
+            <button id="addCompare" class="button button-secondary" type="button">+ Compare current</button>
+            <button id="openMethodology" class="button button-secondary" type="button">Methodology & provenance</button>
+          </div>
         </div>
         <div class="chart-controls">
           <div class="field field-wide">
@@ -71,13 +74,32 @@
             <input id="toYear" class="control" inputmode="numeric" type="number" min="1900" max="2200" placeholder="YYYY">
           </div>
         </div>
-        <p id="rangeError" class="field-error" role="alert" hidden></p>
-        <div class="chart-wrap">
-          <svg id="chart" class="chart" role="img" aria-labelledby="chartTitle chartDescription" viewBox="0 0 900 330" preserveAspectRatio="none">
-            <title id="chartTitle">Indicator time series</title>
-            <desc id="chartDescription">A time series chart will appear after source data loads.</desc>
-          </svg>
+        <div id="compareBar" class="compare-bar" hidden>
+          <div class="compare-bar-top">
+            <span id="compareCount" class="compare-count">Compare series</span>
+            <div class="compare-bar-controls">
+              <div class="compare-layout-field">
+                <label for="compareLayout">Compare view</label>
+                <select id="compareLayout" class="control">
+                  <option value="aligned">Aligned panels</option>
+                  <option value="overlay">Overlay on one chart</option>
+                </select>
+              </div>
+              <button id="clearCompare" class="button button-secondary" type="button">Exit compare</button>
+            </div>
+          </div>
+          <ul id="compareChips" class="compare-chips" aria-label="Series selected for comparison"></ul>
+          <p id="compareHint" class="compare-hint" hidden></p>
         </div>
+        <p id="rangeError" class="field-error" role="alert" hidden></p>
+        <div class="chart-wrap" id="chartWrap">
+          <svg id="chart" class="chart" tabindex="0" role="img" aria-labelledby="chartTitle chartDescription" viewBox="0 0 900 330" preserveAspectRatio="none">
+            <title id="chartTitle">Indicator time series</title>
+            <desc id="chartDescription">A time series chart will appear after source data loads. Use arrow keys or hover to inspect points.</desc>
+          </svg>
+          <div id="chartTooltip" class="chart-tooltip" hidden></div>
+        </div>
+        <div id="compareGrid" class="compare-grid" hidden></div>
         <div class="chart-foot">
           <p id="chartSummary" role="status" aria-live="polite">Waiting for validated observations.</p>
           <span id="chartSourceState" class="badge badge-muted">Not loaded</span>
