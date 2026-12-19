@@ -1,6 +1,14 @@
 # Namibia Economic Monitor
 
+[![tests](https://github.com/TaleniWrld/Namibian-Economic-Indicator-Dashboard/actions/workflows/tests.yml/badge.svg)](https://github.com/TaleniWrld/Namibian-Economic-Indicator-Dashboard/actions/workflows/tests.yml)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
 A responsive, source-led dashboard for Namibia's macroeconomic indicators. It loads **only official publications** — no synthetic or interpolated values — and attaches period, unit, source, retrieval status, publisher release date, revision status, and dimensions to every observation.
+
+![Namibia Economic Monitor dashboard showing loaded indicators, one unavailable source, and per-series provenance](docs/screenshot.png)
+
+*The dashboard with a live source outage: the World Bank series is marked unavailable rather than filled, while every other series keeps its period, retrieval time, and publisher release date.*
 
 ## Official sources integrated
 
