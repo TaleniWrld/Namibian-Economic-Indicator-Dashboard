@@ -1,4 +1,5 @@
 import json
+import datetime as dt
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
@@ -6,7 +7,7 @@ from urllib.request import urlopen
 from unittest.mock import patch
 
 from indicator_schema import Indicator, Observation
-from server import DashboardHandler, _CACHE, _CACHE_LOCK
+from server import DashboardHandler, _CACHE, _CACHE_LOCK, WINDHOEK
 
 class DashboardApiTests(unittest.TestCase):
     def setUp(self):
@@ -46,14 +47,15 @@ class DashboardApiTests(unittest.TestCase):
         self.assertEqual(payload["indicators"][0]["download_url"], "https://nsa.test/data.xlsx")
 
     def test_nsa_release_endpoint_returns_source_linked_events_and_fetch_timestamp(self):
-        events = [{"date": "2026-12-08", "title": "Consumer Price Index", "description": "November 2026", "url": "https://nsa.test/calendar", "source": "NSA"}]
+        future_date = (dt.datetime.now(WINDHOEK).date() + dt.timedelta(days=7)).isoformat()
+        events = [{"date": future_date, "title": "Consumer Price Index", "description": "Next release", "url": "https://nsa.test/calendar", "source": "NSA"}]
         fetched_at = "2026-12-01T08:00:00+00:00"
         with patch("server.fetch_release_calendar_data", return_value=(events, fetched_at)) as fetch:
             with urlopen(self.base + "/api/releases") as response:
                 payload = json.load(response)
             with urlopen(self.base + "/api/releases") as response:
                 cached_payload = json.load(response)
-        self.assertEqual(payload["events"][0]["date"], "2026-12-08")
+        self.assertEqual(payload["events"][0]["date"], future_date)
         self.assertEqual(payload["events"][0]["release_status"], "scheduled")
         self.assertEqual(payload["source_url"], "https://nsa.org.na/api/release-calendar/feed.ics")
         self.assertEqual(payload["retrieved_at"], fetched_at)
