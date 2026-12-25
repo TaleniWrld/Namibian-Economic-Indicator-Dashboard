@@ -41,7 +41,7 @@ A responsive, source-led dashboard for Namibia's macroeconomic indicators. It lo
 ./smoke.sh --require-live
 ```
 
-Requirements: Python 3.9+ (the setup script uses `/Library/Developer/CommandLineTools/usr/bin/python3` on macOS; adjust `PYTHON` env var if needed). The only runtime dependencies are pinned: `openpyxl==3.1.5` and its XML reader `et-xmlfile==2.0.0`, used to read official NSA/BoN XLSX workbooks. Server bind settings are configurable via `./run.sh --host 127.0.0.1 --port 8010` or the `HOST` / `PORT` environment variables; loopback is the default.
+Requirements: Python 3.9+ (CI runs on Python 3.12; on macOS `./setup.sh` defaults to `/Library/Developer/CommandLineTools/usr/bin/python3`, adjust `PYTHON` env var if needed). The only runtime dependencies are pinned: `openpyxl==3.1.5` and its XML reader `et-xmlfile==2.0.0`, used to read official NSA/BoN XLSX workbooks. Server bind settings are configurable via `./run.sh --host 127.0.0.1 --port 8010` or the `HOST` / `PORT` environment variables; loopback is the default.
 
 `./smoke.sh` checks the running dashboard's static assets and API contract. Add `--require-live` to fail if no upstream source is currently reachable; the normal check reports live, stale, and unavailable sources without treating a publisher outage as a broken local app.
 
@@ -58,7 +58,7 @@ Requirements: Python 3.9+ (the setup script uses `/Library/Developer/CommandLine
 
 ## API endpoints
 
-All endpoints return JSON. Errors are HTTP 503 with a JSON body; no tracebacks or internal URLs are exposed.
+All endpoints return JSON. Errors are HTTP 503 (upstream unavailable) or 502 (invalid upstream data) with a JSON body; no tracebacks or internal URLs are exposed.
 
 | Endpoint | Description |
 |----------|-------------|
@@ -85,7 +85,7 @@ All endpoints return JSON. Errors are HTTP 503 with a JSON body; no tracebacks o
 node --test test_dashboard_core.mjs
 ```
 
-48 Python tests + 12 Node tests cover:
+53 Python tests + 12 Node tests cover:
 - World Bank / NSA / BoN normalization and error handling
 - Workbook validation (header-discovered columns, named workbook selection, duplicate/invalid observation rejection)
 - Indicator schema validation (period formats, ISO timestamps, dimension-aware duplicate keys, required provenance)
