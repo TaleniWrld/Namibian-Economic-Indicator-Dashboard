@@ -106,14 +106,6 @@ def choose_excel_workbook(links) -> str:
     raise ValueError("NSA release has multiple unlabelled Excel workbooks")
 
 
-def _latest_release_page() -> str:
-    return choose_latest_release(_anchors(_fetch(PRODUCT_URL), PRODUCT_URL), "ncpi")
-
-
-def _release_workbook(release_url: str) -> str:
-    return choose_excel_workbook(_anchors(_fetch(release_url), release_url))
-
-
 def _column_map(header):
     cells = [str(value).strip().lower() if value is not None else "" for value in header]
     monthly = next((i for i, label in enumerate(cells) if "monthly inflation rate" in label or "monthly inflation" in label), None)
@@ -298,8 +290,19 @@ def fetch_ncpi_indicators(timeout: int = 30):
     )
 
 
+_ICS_ESCAPES = {"n": " ", "N": " ", ",": ",", ";": ";", "\\": "\\"}
+
+
 def _unescape_ics(value: str) -> str:
-    return value.replace(r"\n", " ").replace(r"\,", ",").replace(r"\;", ";").replace(r"\\", "\\").strip()
+    return re.sub(r"\\([nN,;\\])", lambda m: _ICS_ESCAPES[m.group(1)], value).strip()
+
+
+def _safe_calendar_url(value: str) -> str:
+    candidate = _unescape_ics(value)
+    parsed = urlparse(candidate)
+    if parsed.scheme in ("http", "https") and parsed.netloc:
+        return candidate
+    return CALENDAR_PAGE_URL
 
 
 def parse_release_calendar(ics_text: str):
@@ -323,7 +326,7 @@ def parse_release_calendar(ics_text: str):
                     "date": "%s-%s-%s" % match.groups(),
                     "title": _unescape_ics(current["SUMMARY"]),
                     "description": _unescape_ics(current.get("DESCRIPTION", "")),
-                    "url": _unescape_ics(current.get("URL", CALENDAR_PAGE_URL)),
+                    "url": _safe_calendar_url(current.get("URL", CALENDAR_PAGE_URL)),
                     "source": "NSA",
                 })
             current = None
@@ -336,7 +339,3 @@ def parse_release_calendar(ics_text: str):
 def fetch_release_calendar_data(timeout: int = 15):
     resource = _fetch_resource(CALENDAR_URL, timeout=timeout, source="NSA release calendar")
     return parse_release_calendar(resource.body.decode("utf-8", errors="replace")), resource.fetched_at
-
-
-def fetch_release_calendar(timeout: int = 15):
-    return fetch_release_calendar_data(timeout=timeout)[0]

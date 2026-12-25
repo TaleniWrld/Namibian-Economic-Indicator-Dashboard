@@ -47,5 +47,20 @@ END:VCALENDAR
         self.assertEqual(events[0]["title"], "Consumer Price Index (CPI), November 2026")
         self.assertEqual(events[0]["url"], "https://nsa.test/calendar")
 
+    def test_release_calendar_unescapes_escaped_backslash_and_sanitizes_urls(self):
+        ics = (
+            "BEGIN:VCALENDAR\n"
+            "BEGIN:VEVENT\n"
+            "DTSTART;VALUE=DATE:20261209\n"
+            "SUMMARY:Path \\\\n literal\n"
+            "URL:javascript:alert(1)\n"
+            "END:VEVENT\n"
+            "END:VCALENDAR\n"
+        )
+        events = parse_release_calendar(ics)
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["title"], "Path \\n literal")
+        self.assertEqual(events[0]["url"], "https://nsa.org.na/calendar")
+
 if __name__ == "__main__":
     unittest.main()
