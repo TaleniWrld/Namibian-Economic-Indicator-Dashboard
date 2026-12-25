@@ -48,6 +48,46 @@ class CacheBehaviorTests(unittest.TestCase):
         self.assertIn("World Bank GDP", str(caught.exception))
         self.assertNotIn("https://", str(caught.exception))
 
+    def test_failed_source_is_negatively_cached_before_retrying(self):
+        calls = 0
+
+        def fail():
+            nonlocal calls
+            calls += 1
+            raise SourceError("World Bank GDP", "timeout")
+
+        with patch("server.time.monotonic", return_value=100.0):
+            with self.assertRaisesRegex(RuntimeError, "source unavailable"):
+                _cached_result("gdp", fail, failure_ttl_seconds=60)
+        with patch("server.time.monotonic", return_value=120.0):
+            with self.assertRaisesRegex(RuntimeError, "source unavailable"):
+                _cached_result("gdp", fail, failure_ttl_seconds=60)
+        self.assertEqual(calls, 1)
+        with patch("server.time.monotonic", return_value=161.0):
+            with self.assertRaisesRegex(RuntimeError, "source unavailable"):
+                _cached_result("gdp", fail, failure_ttl_seconds=60)
+        self.assertEqual(calls, 2)
+
+    def test_stale_failure_is_negatively_cached_before_retrying(self):
+        original = {"value": 1.7, "retrieved_at": "2026-11-30T12:00:00+00:00"}
+        with patch("server.time.monotonic", return_value=100.0):
+            _cached_result("gdp", lambda: original, ttl_seconds=10)
+        calls = 0
+
+        def fail():
+            nonlocal calls
+            calls += 1
+            raise SourceError("World Bank GDP", "timeout")
+
+        with patch("server.time.monotonic", return_value=200.0):
+            stale = _cached_result("gdp", fail, ttl_seconds=10, failure_ttl_seconds=60)
+        self.assertEqual(stale.state, "stale")
+        with patch("server.time.monotonic", return_value=220.0):
+            stale_again = _cached_result("gdp", fail, ttl_seconds=10, failure_ttl_seconds=60)
+        self.assertEqual(stale_again.state, "stale")
+        self.assertEqual(stale_again.value, original)
+        self.assertEqual(calls, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

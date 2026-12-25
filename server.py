@@ -31,6 +31,8 @@ _CACHE = {}
 _CACHE_LOCK = threading.Lock()
 _KEY_LOCKS = {}
 CACHE_TTL_SECONDS = 900
+FAILURE_CACHE_TTL_SECONDS = 60
+STATIC_PATHS = ("/", "/index.html", "/app.js", "/dashboard-core.mjs", "/styles.css")
 WINDHOEK = ZoneInfo("Africa/Windhoek")
 SOURCE_LOADERS = (
     ("world-bank-gdp", fetch_indicator),
@@ -60,6 +62,14 @@ class CacheResult:
     retrieved_at: str
     state: str
     error: str = None
+
+
+@dataclass(frozen=True)
+class _FailureEntry:
+    failed_at: float
+    message: str
+    last_good: object = None
+    retrieved_at: str = None
 
 
 def _source_retrieved_at(value):
@@ -93,26 +103,49 @@ def _safe_error_message(source, error):
     return message
 
 
-def _cached_result(key, loader, *, ttl_seconds=CACHE_TTL_SECONDS):
+def _cached_result(key, loader, *, ttl_seconds=CACHE_TTL_SECONDS, failure_ttl_seconds=FAILURE_CACHE_TTL_SECONDS):
+    def _from_entry(entry, now):
+        if isinstance(entry, _FailureEntry):
+            if now - entry.failed_at < failure_ttl_seconds:
+                if entry.last_good is not None:
+                    return CacheResult(entry.last_good, entry.retrieved_at, "stale", entry.message)
+                label = SOURCE_LABELS.get(key, key)
+                raise RuntimeError("%s source unavailable: %s" % (label, entry.message)) from None
+            return None
+        if entry and now - entry[0] < ttl_seconds:
+            return CacheResult(entry[1], entry[2], "live")
+        return None
+
     now = time.monotonic()
     with _CACHE_LOCK:
         entry = _CACHE.get(key)
-        if entry and now - entry[0] < ttl_seconds:
-            return CacheResult(entry[1], entry[2], "live")
+        cached = _from_entry(entry, now)
+        if cached is not None:
+            return cached
         key_lock = _KEY_LOCKS.setdefault(key, threading.Lock())
     with key_lock:
         now = time.monotonic()
         with _CACHE_LOCK:
             entry = _CACHE.get(key)
-            if entry and now - entry[0] < ttl_seconds:
-                return CacheResult(entry[1], entry[2], "live")
+            cached = _from_entry(entry, now)
+            if cached is not None:
+                return cached
         try:
             value = loader()
         except Exception as error:
             label = SOURCE_LABELS.get(key, key)
             message = _safe_error_message(label, error)
-            if entry:
-                return CacheResult(entry[1], entry[2], "stale", message)
+            failed_at = time.monotonic()
+            if isinstance(entry, _FailureEntry) and entry.last_good is not None:
+                last_good, last_retrieved = entry.last_good, entry.retrieved_at
+            elif isinstance(entry, tuple):
+                last_good, last_retrieved = entry[1], entry[2]
+            else:
+                last_good, last_retrieved = None, None
+            with _CACHE_LOCK:
+                _CACHE[key] = _FailureEntry(failed_at, message, last_good, last_retrieved)
+            if last_good is not None:
+                return CacheResult(last_good, last_retrieved, "stale", message)
             raise RuntimeError("%s source unavailable: %s" % (label, message)) from None
         retrieved_at = _source_retrieved_at(value)
         with _CACHE_LOCK:
@@ -159,7 +192,7 @@ def _dashboard_payload():
             errors.append({"source": key, "message": result.error})
         if key == "nsa-release-calendar":
             if result.value is not None:
-                calendar_events, _source_retrieved_at = result.value
+                calendar_events, _ = result.value
                 today = datetime.now(WINDHOEK).date().isoformat()
                 events = [dict(event, release_status="scheduled") for event in calendar_events if event.get("date", "") >= today]
             continue
@@ -200,7 +233,22 @@ class DashboardHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
 
+    def _host_allowed(self):
+        host_header = self.headers.get("Host")
+        if not host_header:
+            return True
+        parsed = urlsplit("//" + host_header.strip())
+        hostname = (parsed.hostname or "").lower()
+        allowed = {"127.0.0.1", "localhost", "::1"}
+        bound = getattr(self.server, "server_address", (None,))[0]
+        if bound and bound not in ("0.0.0.0", "::"):
+            allowed.add(bound.lower())
+        return hostname in allowed
+
     def do_GET(self):
+        if not self._host_allowed():
+            self._send_json(403, {"error": "Invalid Host header"})
+            return
         path = urlsplit(self.path).path
         try:
             if path == "/api/dashboard":
@@ -239,13 +287,29 @@ class DashboardHandler(SimpleHTTPRequestHandler):
             self.log_error("Unhandled request failure for %s (%s)", path, type(sys.exc_info()[1]).__name__)
             self._send_json(500, {"error": "Data service failed; check the server log."})
             return
-        if path in ("/", "/index.html", "/app.js", "/dashboard-core.mjs", "/styles.css"):
+        if path in STATIC_PATHS:
             super().do_GET()
             return
         if path.startswith("/api/"):
             self._send_json(404, {"error": "Unknown API endpoint"})
             return
         self._send_json(404, {"error": "Not found"})
+
+    def do_HEAD(self):
+        if not self._host_allowed():
+            self.send_response(403)
+            self.send_header("Content-Length", "0")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            return
+        path = urlsplit(self.path).path
+        if path in STATIC_PATHS:
+            super().do_HEAD()
+            return
+        self.send_response(404)
+        self.send_header("Content-Length", "0")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
